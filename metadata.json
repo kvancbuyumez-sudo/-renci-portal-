@@ -1,0 +1,9 @@
+{
+  "name": "Armoni - Müzik Öğretmeni Portalı",
+  "description": "Özel okul müzik öğretmenleri için öğrenci takip, veli iletişimi, enstrüman ve koro kulüpleri, ders planları, zümre tutanakları ve interaktif nota arşivleme sistemi.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

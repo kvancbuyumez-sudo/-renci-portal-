@@ -1,0 +1,547 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'kvancbuyumez@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isAuthorizedTeacher() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['admin', 'teacher']
+      );
+    }
+
+    function isValidWorkspaceBase(d) {
+      return isValidId(d.id) &&
+        d.workspaceId is string && d.workspaceId == 'armoni_main' &&
+        isValidId(d.ownerUid) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidAdminUser(d) {
+      return d.keys().hasAll(['uid', 'email', 'displayName', 'role', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 254 &&
+        d.displayName is string && d.displayName.size() <= 150 &&
+        d.role in ['admin', 'teacher'] &&
+        isValidId(d.addedByUid) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 254 &&
+        d.displayName is string && d.displayName.size() <= 150 &&
+        (!('photoURL' in d) || (d.photoURL is string && d.photoURL.size() <= 1000)) &&
+        d.role in ['admin', 'teacher', 'viewer'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidPortalMeta(d) {
+      return d.keys().hasAll(['id', 'portalTitle', 'schoolName', 'publicShowcaseEnabled', 'autoSyncEnabled', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'portalTitle', 'schoolName', 'teacherName', 'headerNotice', 'schoolLogo', 'publicShowcaseEnabled', 'autoSyncEnabled', 'appSettings', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        isValidId(d.id) &&
+        d.portalTitle is string && d.portalTitle.size() >= 1 && d.portalTitle.size() <= 120 &&
+        d.schoolName is string && d.schoolName.size() >= 1 && d.schoolName.size() <= 200 &&
+        (!('teacherName' in d) || (d.teacherName is string && d.teacherName.size() <= 150)) &&
+        (!('headerNotice' in d) || (d.headerNotice is string && d.headerNotice.size() <= 500)) &&
+        (!('schoolLogo' in d) || d.schoolLogo == null || (d.schoolLogo is string && d.schoolLogo.size() <= 350000)) &&
+        d.publicShowcaseEnabled is bool &&
+        d.autoSyncEnabled is bool &&
+        (!('appSettings' in d) || d.appSettings is map) &&
+        isValidId(d.ownerUid) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidPublicShowcase(d) {
+      return d.keys().hasAll(['id', 'portalTitle', 'schoolName', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'portalTitle', 'schoolName', 'headerNotice', 'ensemblesSummary', 'upcomingEventsSummary', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        isValidId(d.id) &&
+        d.portalTitle is string && d.portalTitle.size() >= 1 && d.portalTitle.size() <= 120 &&
+        d.schoolName is string && d.schoolName.size() >= 1 && d.schoolName.size() <= 200 &&
+        (!('headerNotice' in d) || (d.headerNotice is string && d.headerNotice.size() <= 500)) &&
+        (!('ensemblesSummary' in d) || (d.ensemblesSummary is list && d.ensemblesSummary.size() <= 50)) &&
+        (!('upcomingEventsSummary' in d) || (d.upcomingEventsSummary is list && d.upcomingEventsSummary.size() <= 50)) &&
+        isValidId(d.ownerUid) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidStudentRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'fullName', 'studentNumber', 'grade', 'photoUrl', 'instrumentInfo', 'parentInfo', 'progressAssessments', 'extraWorkSessions', 'parentMeetings', 'assignedEnsembleIds', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'fullName', 'studentNumber', 'grade', 'photoUrl', 'gender', 'uniformSize', 'studentPhone', 'studentEmail', 'lessonStatus', 'generalNotes', 'enrolledAt', 'instrumentInfo', 'parentInfo', 'musicSkills', 'progressAssessments', 'extraWorkSessions', 'parentMeetings', 'assignedEnsembleIds', 'createdAt', 'updatedAt']) &&
+        d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 160 &&
+        d.studentNumber is string && d.studentNumber.size() <= 64 &&
+        d.grade is string && d.grade.size() >= 1 && d.grade.size() <= 64 &&
+        d.photoUrl is string && d.photoUrl.size() <= 500000 &&
+        (!('gender' in d) || (d.gender is string && d.gender.size() <= 20)) &&
+        (!('uniformSize' in d) || (d.uniformSize is string && d.uniformSize.size() <= 20)) &&
+        (!('studentPhone' in d) || (d.studentPhone is string && d.studentPhone.size() <= 40)) &&
+        (!('studentEmail' in d) || (d.studentEmail is string && d.studentEmail.size() <= 254)) &&
+        (!('lessonStatus' in d) || (d.lessonStatus is string && d.lessonStatus.size() <= 40)) &&
+        (!('generalNotes' in d) || (d.generalNotes is string && d.generalNotes.size() <= 5000)) &&
+        (!('enrolledAt' in d) || (d.enrolledAt is string && d.enrolledAt.size() <= 64)) &&
+        d.instrumentInfo is map &&
+        d.parentInfo is map &&
+        (!('musicSkills' in d) || d.musicSkills is map) &&
+        d.progressAssessments is list && d.progressAssessments.size() <= 200 &&
+        d.extraWorkSessions is list && d.extraWorkSessions.size() <= 200 &&
+        d.parentMeetings is list && d.parentMeetings.size() <= 200 &&
+        d.assignedEnsembleIds is list && d.assignedEnsembleIds.size() <= 50;
+    }
+
+    function isValidEnsembleRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'name', 'type', 'rehearsalDay', 'rehearsalTime', 'location', 'description', 'studentIds', 'studentRoles', 'repertoire', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'name', 'type', 'rehearsalDay', 'rehearsalTime', 'location', 'description', 'studentIds', 'studentRoles', 'studentParticipation', 'studentSizes', 'studentGenders', 'repertoire', 'repertoireWorks', 'attendanceHistory', 'notes', 'color', 'conductorOrLeader', 'targetGrades', 'createdAt', 'updatedAt']) &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 200 &&
+        d.type is string && d.type.size() <= 50 &&
+        d.rehearsalDay is string && d.rehearsalDay.size() <= 50 &&
+        d.rehearsalTime is string && d.rehearsalTime.size() <= 50 &&
+        d.location is string && d.location.size() <= 160 &&
+        d.description is string && d.description.size() <= 3000 &&
+        d.studentIds is list && d.studentIds.size() <= 500 &&
+        d.studentRoles is map &&
+        (!('studentParticipation' in d) || d.studentParticipation is map) &&
+        (!('studentSizes' in d) || d.studentSizes is map) &&
+        (!('studentGenders' in d) || d.studentGenders is map) &&
+        d.repertoire is list && d.repertoire.size() <= 300 &&
+        (!('repertoireWorks' in d) || (d.repertoireWorks is list && d.repertoireWorks.size() <= 300)) &&
+        (!('attendanceHistory' in d) || (d.attendanceHistory is list && d.attendanceHistory.size() <= 500)) &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 3000)) &&
+        (!('color' in d) || (d.color is string && d.color.size() <= 40)) &&
+        (!('conductorOrLeader' in d) || (d.conductorOrLeader is string && d.conductorOrLeader.size() <= 150)) &&
+        (!('targetGrades' in d) || (d.targetGrades is list && d.targetGrades.size() <= 50));
+    }
+
+    function isValidArchiveItemRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'title', 'category', 'fileType', 'fileUrl', 'uploadedAt', 'tags', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'title', 'category', 'fileType', 'fileUrl', 'fileName', 'fileSize', 'targetGrade', 'ensembleId', 'ensembleName', 'uploadedAt', 'authorOrComposer', 'tags', 'description', 'annotatedCanvasData', 'thumbnailUrl', 'assignedHomework', 'isMethodOrCollection', 'instrument', 'pieces', 'audioUrl', 'audioName', 'videoUrl', 'videoName', 'cloudFileOmitted', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.category is string && d.category.size() <= 120 &&
+        d.fileType is string && d.fileType.size() <= 40 &&
+        d.fileUrl is string && d.fileUrl.size() <= 600000 &&
+        d.uploadedAt is string && d.uploadedAt.size() <= 64 &&
+        d.tags is list && d.tags.size() <= 50 &&
+        (!('fileName' in d) || (d.fileName is string && d.fileName.size() <= 260)) &&
+        (!('fileSize' in d) || (d.fileSize is string && d.fileSize.size() <= 40)) &&
+        (!('targetGrade' in d) || (d.targetGrade is string && d.targetGrade.size() <= 64)) &&
+        (!('ensembleId' in d) || (d.ensembleId is string && d.ensembleId.size() <= 128)) &&
+        (!('ensembleName' in d) || (d.ensembleName is string && d.ensembleName.size() <= 200)) &&
+        (!('authorOrComposer' in d) || (d.authorOrComposer is string && d.authorOrComposer.size() <= 200)) &&
+        (!('description' in d) || (d.description is string && d.description.size() <= 5000)) &&
+        (!('instrument' in d) || (d.instrument is string && d.instrument.size() <= 80));
+    }
+
+    function isValidLessonPlanRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'type', 'title', 'grade', 'unitName', 'learningOutcomes', 'activities', 'songsAndPieces', 'instrumentsUsed', 'materialsAndTech', 'assessmentMethod', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'type', 'title', 'grade', 'weekNumber', 'date', 'endDate', 'unitName', 'learningOutcomes', 'activities', 'songsAndPieces', 'instrumentsUsed', 'materialsAndTech', 'assessmentMethod', 'notes', 'attachments', 'createdAt', 'updatedAt']) &&
+        d.type in ['yillik', 'gunluk', 'haftalik'] &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.grade is string && d.grade.size() <= 64 &&
+        d.unitName is string && d.unitName.size() <= 240 &&
+        d.assessmentMethod is string && d.assessmentMethod.size() <= 2000 &&
+        d.learningOutcomes is list && d.learningOutcomes.size() <= 100 &&
+        d.activities is list && d.activities.size() <= 100 &&
+        d.songsAndPieces is list && d.songsAndPieces.size() <= 100 &&
+        d.instrumentsUsed is list && d.instrumentsUsed.size() <= 100 &&
+        d.materialsAndTech is list && d.materialsAndTech.size() <= 100 &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 5000));
+    }
+
+    function isValidPresentationRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'title', 'grade', 'unitName', 'topic', 'fileType', 'fileUrl', 'fileName', 'uploadedAt', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'title', 'grade', 'unitName', 'topic', 'fileType', 'fileUrl', 'fileName', 'fileSize', 'slideCount', 'description', 'slidesPreview', 'uploadedAt', 'cloudFileOmitted', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.grade is string && d.grade.size() <= 64 &&
+        d.unitName is string && d.unitName.size() <= 240 &&
+        d.topic is string && d.topic.size() <= 240 &&
+        d.fileType is string && d.fileType.size() <= 30 &&
+        d.fileUrl is string && d.fileUrl.size() <= 600000 &&
+        d.fileName is string && d.fileName.size() <= 260 &&
+        d.uploadedAt is string && d.uploadedAt.size() <= 64;
+    }
+
+    function isValidDepartmentMinuteRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'title', 'term', 'date', 'academicYear', 'chairPerson', 'attendees', 'agendaItems', 'decisions', 'schoolName', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'title', 'term', 'date', 'meetingTime', 'meetingPlace', 'meetingNo', 'academicYear', 'chairPerson', 'chairPersonBranch', 'chairPersonPhone', 'attendees', 'teachers', 'vicePrincipal', 'vicePrincipalTitle', 'vicePrincipalPhone', 'principal', 'principalTitle', 'principalPhone', 'agendaItems', 'decisions', 'discussions', 'schoolName', 'district', 'city', 'maarifModelAligned', 'notes', 'attachments', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.term is string && d.term.size() <= 120 &&
+        d.date is string && d.date.size() <= 64 &&
+        d.academicYear is string && d.academicYear.size() <= 80 &&
+        d.chairPerson is string && d.chairPerson.size() <= 160 &&
+        d.schoolName is string && d.schoolName.size() <= 200 &&
+        d.attendees is list && d.attendees.size() <= 100 &&
+        d.agendaItems is list && d.agendaItems.size() <= 100 &&
+        d.decisions is list && d.decisions.size() <= 100;
+    }
+
+    function isValidCalendarEventRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'title', 'date', 'type', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'title', 'date', 'time', 'type', 'description', 'location', 'relatedStudentId', 'relatedEnsembleId', 'isCompleted', 'completed', 'reminder', 'priority', 'assignedStudentIds', 'assignedEnsembleIds', 'repertoireSongs', 'sheetMusicAttachments', 'isNonClassEvent', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.date is string && d.date.size() <= 64 &&
+        d.type is string && d.type.size() <= 64 &&
+        (!('time' in d) || (d.time is string && d.time.size() <= 40)) &&
+        (!('description' in d) || (d.description is string && d.description.size() <= 3000)) &&
+        (!('location' in d) || (d.location is string && d.location.size() <= 200));
+    }
+
+    function isValidWeeklySlotRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'day', 'startTime', 'endTime', 'classNameOrGrade', 'subject', 'classroom', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'day', 'startTime', 'endTime', 'classNameOrGrade', 'subject', 'classroom', 'color', 'ensembleId', 'createdAt', 'updatedAt']) &&
+        d.day is string && d.day.size() <= 40 &&
+        d.startTime is string && d.startTime.size() <= 20 &&
+        d.endTime is string && d.endTime.size() <= 20 &&
+        d.classNameOrGrade is string && d.classNameOrGrade.size() <= 120 &&
+        d.subject is string && d.subject.size() <= 240 &&
+        d.classroom is string && d.classroom.size() <= 120;
+    }
+
+    function isValidEventPlanningRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'title', 'date', 'time', 'location', 'participants', 'enrolledAt', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'title', 'date', 'time', 'location', 'description', 'category', 'status', 'isArchived', 'reminder', 'participants', 'generalDocuments', 'enrolledAt', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 240 &&
+        d.date is string && d.date.size() <= 64 &&
+        d.time is string && d.time.size() <= 64 &&
+        d.location is string && d.location.size() <= 200 &&
+        (!('description' in d) || (d.description is string && d.description.size() <= 3000)) &&
+        (!('category' in d) || (d.category is string && d.category.size() <= 40)) &&
+        (!('status' in d) || (d.status is string && d.status.size() <= 40)) &&
+        d.participants is list && d.participants.size() <= 300;
+    }
+
+    function isValidClassAttendanceRecord(d) {
+      return isValidWorkspaceBase(d) &&
+        d.keys().hasAll(['id', 'workspaceId', 'ownerUid', 'classNameOrGrade', 'date', 'records', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'ownerUid', 'classNameOrGrade', 'date', 'topic', 'songTitle', 'records', 'notes', 'generalNote', 'attachmentName', 'attachmentUrl', 'attachmentType', 'enrolledAt', 'cloudFileOmitted', 'createdAt', 'updatedAt']) &&
+        d.classNameOrGrade is string && d.classNameOrGrade.size() <= 120 &&
+        d.date is string && d.date.size() <= 64 &&
+        d.records is map;
+    }
+
+    function isValidAuditLogRecord(d) {
+      return d.keys().hasAll(['id', 'workspaceId', 'action', 'collectionName', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        d.keys().hasOnly(['id', 'workspaceId', 'action', 'collectionName', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        isValidId(d.id) &&
+        d.workspaceId is string && d.workspaceId == 'armoni_main' &&
+        d.action is string && d.action.size() >= 1 && d.action.size() <= 80 &&
+        d.collectionName is string && d.collectionName.size() >= 1 && d.collectionName.size() <= 80 &&
+        d.summary is string && d.summary.size() >= 1 && d.summary.size() <= 400 &&
+        isValidId(d.actorUid) &&
+        d.actorEmail is string && d.actorEmail.size() >= 3 && d.actorEmail.size() <= 254 &&
+        d.createdAt is timestamp;
+    }
+
+    function isImmutableWorkspaceMeta() {
+      return incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // 4. Collection Rules
+
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'email', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId) && isVerifiedUser() && isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().role == 'viewer');
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'photoURL', 'email', 'updatedAt'])) ||
+          (isVerifiedUser() && request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /portal_meta/{metaId} {
+      allow get: if isValidId(metaId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.id == 'config';
+      allow create: if isValidId(metaId) && metaId == 'config' && isAdmin() && isValidPortalMeta(incoming()) &&
+        incoming().id == 'config' &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(metaId) && metaId == 'config' && isAdmin() && isValidPortalMeta(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['portalTitle', 'schoolName', 'teacherName', 'headerNotice', 'schoolLogo', 'publicShowcaseEnabled', 'autoSyncEnabled', 'appSettings', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /public_showcase/{docId} {
+      allow get: if isValidId(docId) && docId == 'summary';
+      allow list: if resource.data.id == 'summary';
+      allow create: if isValidId(docId) && docId == 'summary' && isAuthorizedTeacher() && isValidPublicShowcase(incoming()) &&
+        incoming().id == 'summary' &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && docId == 'summary' && isAuthorizedTeacher() && isValidPublicShowcase(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['portalTitle', 'schoolName', 'headerNotice', 'ensemblesSummary', 'upcomingEventsSummary', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(studentId) && isAuthorizedTeacher() && isValidStudentRecord(incoming()) &&
+        incoming().id == studentId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) && isAuthorizedTeacher() && isValidStudentRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'studentNumber', 'grade', 'photoUrl', 'gender', 'uniformSize', 'studentPhone', 'studentEmail', 'lessonStatus', 'generalNotes', 'enrolledAt', 'instrumentInfo', 'parentInfo', 'musicSkills', 'progressAssessments', 'extraWorkSessions', 'parentMeetings', 'assignedEnsembleIds', 'updatedAt'])
+        );
+      allow delete: if isValidId(studentId) && isAuthorizedTeacher();
+    }
+
+    match /ensembles/{ensembleId} {
+      allow get: if isValidId(ensembleId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(ensembleId) && isAuthorizedTeacher() && isValidEnsembleRecord(incoming()) &&
+        incoming().id == ensembleId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ensembleId) && isAuthorizedTeacher() && isValidEnsembleRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'rehearsalDay', 'rehearsalTime', 'location', 'description', 'studentIds', 'studentRoles', 'studentParticipation', 'studentSizes', 'studentGenders', 'repertoire', 'repertoireWorks', 'attendanceHistory', 'notes', 'color', 'conductorOrLeader', 'targetGrades', 'updatedAt'])
+        );
+      allow delete: if isValidId(ensembleId) && isAuthorizedTeacher();
+    }
+
+    match /archive_items/{itemId} {
+      allow get: if isValidId(itemId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(itemId) && isAuthorizedTeacher() && isValidArchiveItemRecord(incoming()) &&
+        incoming().id == itemId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isAuthorizedTeacher() && isValidArchiveItemRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'fileType', 'fileUrl', 'fileName', 'fileSize', 'targetGrade', 'ensembleId', 'ensembleName', 'uploadedAt', 'authorOrComposer', 'tags', 'description', 'annotatedCanvasData', 'thumbnailUrl', 'assignedHomework', 'isMethodOrCollection', 'instrument', 'pieces', 'audioUrl', 'audioName', 'videoUrl', 'videoName', 'cloudFileOmitted', 'updatedAt'])
+        );
+      allow delete: if isValidId(itemId) && isAuthorizedTeacher();
+    }
+
+    match /lesson_plans/{planId} {
+      allow get: if isValidId(planId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(planId) && isAuthorizedTeacher() && isValidLessonPlanRecord(incoming()) &&
+        incoming().id == planId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) && isAuthorizedTeacher() && isValidLessonPlanRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['type', 'title', 'grade', 'weekNumber', 'date', 'endDate', 'unitName', 'learningOutcomes', 'activities', 'songsAndPieces', 'instrumentsUsed', 'materialsAndTech', 'assessmentMethod', 'notes', 'attachments', 'updatedAt'])
+        );
+      allow delete: if isValidId(planId) && isAuthorizedTeacher();
+    }
+
+    match /presentations/{presId} {
+      allow get: if isValidId(presId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(presId) && isAuthorizedTeacher() && isValidPresentationRecord(incoming()) &&
+        incoming().id == presId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(presId) && isAuthorizedTeacher() && isValidPresentationRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'grade', 'unitName', 'topic', 'fileType', 'fileUrl', 'fileName', 'fileSize', 'slideCount', 'description', 'slidesPreview', 'uploadedAt', 'cloudFileOmitted', 'updatedAt'])
+        );
+      allow delete: if isValidId(presId) && isAuthorizedTeacher();
+    }
+
+    match /department_minutes/{minuteId} {
+      allow get: if isValidId(minuteId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(minuteId) && isAuthorizedTeacher() && isValidDepartmentMinuteRecord(incoming()) &&
+        incoming().id == minuteId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(minuteId) && isAuthorizedTeacher() && isValidDepartmentMinuteRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'term', 'date', 'meetingTime', 'meetingPlace', 'meetingNo', 'academicYear', 'chairPerson', 'chairPersonBranch', 'chairPersonPhone', 'attendees', 'teachers', 'vicePrincipal', 'vicePrincipalTitle', 'vicePrincipalPhone', 'principal', 'principalTitle', 'principalPhone', 'agendaItems', 'decisions', 'discussions', 'schoolName', 'district', 'city', 'maarifModelAligned', 'notes', 'attachments', 'updatedAt'])
+        );
+      allow delete: if isValidId(minuteId) && isAuthorizedTeacher();
+    }
+
+    match /calendar_events/{eventId} {
+      allow get: if isValidId(eventId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(eventId) && isAuthorizedTeacher() && isValidCalendarEventRecord(incoming()) &&
+        incoming().id == eventId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isAuthorizedTeacher() && isValidCalendarEventRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'time', 'type', 'description', 'location', 'relatedStudentId', 'relatedEnsembleId', 'isCompleted', 'completed', 'reminder', 'priority', 'assignedStudentIds', 'assignedEnsembleIds', 'repertoireSongs', 'sheetMusicAttachments', 'isNonClassEvent', 'updatedAt'])
+        );
+      allow delete: if isValidId(eventId) && isAuthorizedTeacher();
+    }
+
+    match /weekly_slots/{slotId} {
+      allow get: if isValidId(slotId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(slotId) && isAuthorizedTeacher() && isValidWeeklySlotRecord(incoming()) &&
+        incoming().id == slotId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(slotId) && isAuthorizedTeacher() && isValidWeeklySlotRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['day', 'startTime', 'endTime', 'classNameOrGrade', 'subject', 'classroom', 'color', 'ensembleId', 'updatedAt'])
+        );
+      allow delete: if isValidId(slotId) && isAuthorizedTeacher();
+    }
+
+    match /event_planning/{eventId} {
+      allow get: if isValidId(eventId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(eventId) && isAuthorizedTeacher() && isValidEventPlanningRecord(incoming()) &&
+        incoming().id == eventId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isAuthorizedTeacher() && isValidEventPlanningRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'time', 'location', 'description', 'category', 'status', 'isArchived', 'reminder', 'participants', 'generalDocuments', 'enrolledAt', 'updatedAt'])
+        );
+      allow delete: if isValidId(eventId) && isAuthorizedTeacher();
+    }
+
+    match /class_attendance/{recordId} {
+      allow get: if isValidId(recordId) && isAuthorizedTeacher();
+      allow list: if isAuthorizedTeacher() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(recordId) && isAuthorizedTeacher() && isValidClassAttendanceRecord(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) && isAuthorizedTeacher() && isValidClassAttendanceRecord(incoming()) &&
+        isImmutableWorkspaceMeta() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['classNameOrGrade', 'date', 'topic', 'songTitle', 'records', 'notes', 'generalNote', 'attachmentName', 'attachmentUrl', 'attachmentType', 'enrolledAt', 'cloudFileOmitted', 'updatedAt'])
+        );
+      allow delete: if isValidId(recordId) && isAuthorizedTeacher();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && resource.data.workspaceId == 'armoni_main';
+      allow create: if isValidId(logId) && isAuthorizedTeacher() && isValidAuditLogRecord(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

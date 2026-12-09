@@ -1,0 +1,852 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrators and teachers who have access to manage the Armoni Music Portal.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized user.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the administrator or teacher.",
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"],
+          "description": "Access role assigned to this user."
+        },
+        "addedByUid": {
+          "type": "string",
+          "description": "UID of the admin who granted access.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when authorization was granted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when authorization was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile record for authenticated portal users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher", "viewer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "PortalMetaConfig": {
+      "title": "PortalMetaConfig",
+      "description": "Shared portal branding, live announcement notice, and synchronization configuration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "portalTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "teacherName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "headerNotice": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "schoolLogo": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "publicShowcaseEnabled": {
+          "type": "boolean"
+        },
+        "autoSyncEnabled": {
+          "type": "boolean"
+        },
+        "appSettings": {
+          "type": "object"
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "portalTitle", "schoolName", "publicShowcaseEnabled", "autoSyncEnabled", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "PublicShowcase": {
+      "title": "PublicShowcase",
+      "description": "Non-PII public summary of ensembles, upcoming concert dates, and portal announcements for published view.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "portalTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "headerNotice": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ensemblesSummary": {
+          "type": "array"
+        },
+        "upcomingEventsSummary": {
+          "type": "array"
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "portalTitle", "schoolName", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Student music profile, parent contacts, instrument details, skills, and assessments.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "gender": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "uniformSize": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "studentPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "lessonStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "generalNotes": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "enrolledAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "instrumentInfo": {
+          "type": "object"
+        },
+        "parentInfo": {
+          "type": "object"
+        },
+        "musicSkills": {
+          "type": "object"
+        },
+        "progressAssessments": {
+          "type": "array"
+        },
+        "extraWorkSessions": {
+          "type": "array"
+        },
+        "parentMeetings": {
+          "type": "array"
+        },
+        "assignedEnsembleIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "fullName", "studentNumber", "grade", "instrumentInfo", "parentInfo", "progressAssessments", "extraWorkSessions", "parentMeetings", "assignedEnsembleIds", "createdAt", "updatedAt"]
+    },
+    "EnsembleRecord": {
+      "title": "EnsembleRecord",
+      "description": "Choir, orchestra, instrument ensemble, or music club record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "rehearsalDay": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "rehearsalTime": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "studentIds": {
+          "type": "array"
+        },
+        "studentRoles": {
+          "type": "object"
+        },
+        "repertoire": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "name", "type", "studentIds", "studentRoles", "repertoire", "createdAt", "updatedAt"]
+    },
+    "ArchiveItemRecord": {
+      "title": "ArchiveItemRecord",
+      "description": "Sheet music archive item, method book, or digital resource.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fileType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "uploadedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tags": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "title", "category", "fileType", "fileUrl", "uploadedAt", "tags", "createdAt", "updatedAt"]
+    },
+    "LessonPlanRecord": {
+      "title": "LessonPlanRecord",
+      "description": "Annual, daily, or weekly music lesson plan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["yillik", "gunluk", "haftalik"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "unitName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "type", "title", "grade", "unitName", "createdAt", "updatedAt"]
+    },
+    "PresentationRecord": {
+      "title": "PresentationRecord",
+      "description": "Lesson slide deck or presentation file metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fileType": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "uploadedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "title", "grade", "fileType", "fileUrl", "uploadedAt", "createdAt", "updatedAt"]
+    },
+    "DepartmentMinuteRecord": {
+      "title": "DepartmentMinuteRecord",
+      "description": "Music department Zümre meeting minutes record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "term": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "title", "term", "date", "schoolName", "createdAt", "updatedAt"]
+    },
+    "CalendarEventRecord": {
+      "title": "CalendarEventRecord",
+      "description": "Calendar rehearsal, meeting, reminder, or school event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "type": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "title", "date", "type", "createdAt", "updatedAt"]
+    },
+    "WeeklySlotRecord": {
+      "title": "WeeklySlotRecord",
+      "description": "Weekly timetable slot for classes or ensembles.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "day": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "classNameOrGrade": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "classroom": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "day", "startTime", "endTime", "classNameOrGrade", "subject", "classroom", "createdAt", "updatedAt"]
+    },
+    "EventPlanningRecord": {
+      "title": "EventPlanningRecord",
+      "description": "Detailed school concert/ceremony planning item with participant roles and uniform sizes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "participants": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "title", "date", "time", "location", "participants", "createdAt", "updatedAt"]
+    },
+    "ClassAttendanceRecordDoc": {
+      "title": "ClassAttendanceRecordDoc",
+      "description": "Weekly class attendance and taught song record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "classNameOrGrade": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "records": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "ownerUid", "classNameOrGrade", "date", "records", "createdAt", "updatedAt"]
+    },
+    "AuditLogRecord": {
+      "title": "AuditLogRecord",
+      "description": "Admin panel real-time change activity log.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "collectionName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "actorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "workspaceId", "action", "collectionName", "summary", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin and teacher role grants."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles with role assignments."
+    },
+    "/portal_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/PortalMetaConfig" },
+      "description": "Portal configuration, school name, logo, and announcement settings."
+    },
+    "/public_showcase/{docId}": {
+      "schema": { "$ref": "#/entities/PublicShowcase" },
+      "description": "Non-PII published overview of upcoming concerts and ensembles."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Synced student profiles and music assessments."
+    },
+    "/ensembles/{ensembleId}": {
+      "schema": { "$ref": "#/entities/EnsembleRecord" },
+      "description": "Synced choirs, orchestras, and music clubs."
+    },
+    "/archive_items/{itemId}": {
+      "schema": { "$ref": "#/entities/ArchiveItemRecord" },
+      "description": "Synced sheet music archive items."
+    },
+    "/lesson_plans/{planId}": {
+      "schema": { "$ref": "#/entities/LessonPlanRecord" },
+      "description": "Synced lesson plans."
+    },
+    "/presentations/{presId}": {
+      "schema": { "$ref": "#/entities/PresentationRecord" },
+      "description": "Synced lesson presentations."
+    },
+    "/department_minutes/{minuteId}": {
+      "schema": { "$ref": "#/entities/DepartmentMinuteRecord" },
+      "description": "Synced Zümre department minutes."
+    },
+    "/calendar_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEventRecord" },
+      "description": "Synced calendar events and reminders."
+    },
+    "/weekly_slots/{slotId}": {
+      "schema": { "$ref": "#/entities/WeeklySlotRecord" },
+      "description": "Synced weekly class and ensemble schedule slots."
+    },
+    "/event_planning/{eventId}": {
+      "schema": { "$ref": "#/entities/EventPlanningRecord" },
+      "description": "Synced event planning and costume/duty rosters."
+    },
+    "/class_attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/ClassAttendanceRecordDoc" },
+      "description": "Synced class attendance logs."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogRecord" },
+      "description": "Admin panel real-time sync audit history."
+    }
+  }
+}
